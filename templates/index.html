@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eco-Gemini Proxy</title>
+    <style>
+        body { 
+            font-family: sans-serif; 
+            background: #121212; 
+            color: #e0e0e0; 
+            padding: 20px; 
+            margin: 0;
+            display: flex;
+            max-height: 100vh;
+        }
+        .main-content {
+            flex: 1;
+            max-width: 600px;
+            margin-left: 20px;
+        }
+        .sidebar {
+            width: 300px;
+            background: #1e1e1e;
+            border-radius: 8px;
+            padding: 15px;
+            overflow-y: auto;
+            max-height: calc(100vh - 40px);
+        }
+        h2 { color: #8ab4f8; }
+        h3 { color: #8ab4f8; font-size: 1.1em; margin-bottom: 15px; }
+        textarea { width: 100%; height: 100px; background: #1e1e1e; color: white; border: 1px solid #333; border-radius: 8px; padding: 10px; box-sizing: border-box; }
+        button { background: #8ab4f8; color: #000; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; margin-top: 10px; cursor: pointer; width: 100%; }
+        button:hover { background: #7aa3f7; }
+        .box { background: #1e1e1e; padding: 15px; border-radius: 8px; margin-top: 20px; border-left: 4px solid #8ab4f8; line-height: 1.5; }
+        .label { font-size: 0.8em; color: #999; margin-bottom: 5px; }
+        .historial-item {
+            background: #2a2a2a;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            border-left: 3px solid #555;
+            font-size: 0.9em;
+        }
+        .historial-item:hover {
+            border-left-color: #8ab4f8;
+            background: #333;
+        }
+        .historial-item .fecha {
+            font-size: 0.8em;
+            color: #888;
+            margin-top: 5px;
+        }
+        .historial-item .prompt {
+            color: #ccc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        @media (max-width: 768px) {
+            body { flex-direction: column; }
+            .main-content { margin-left: 0; max-width: 100%; }
+            .sidebar { width: 100%; max-height: 200px; margin-top: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <h3>Historial</h3>
+        <div id="historial-list">
+            <p style="color: #888; font-size: 0.9em;">Cargando historial...</p>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <h2><a href="/" style="color: #8ab4f8; text-decoration: none;">Eco-Gemini</a></h2>
+        <p style="font-size: 0.9em; color: #888;">Interfaz de bajo consumo para tu móvil.</p>
+
+        <form action="/preguntar" method="post">
+            <textarea name="consulta" id="consulta" placeholder="Escribe tu duda aquí..." required>{{ pregunta if pregunta }}</textarea>
+            <input type="reset" value="Limpiar" style="margin-top: 10px; padding: 8px; background: #555; color: white; border: none; border-radius: 6px; cursor: pointer; width: 100%;">
+            <button type="submit">Enviar a la IA</button>
+        </form>
+
+        {% if respuesta %}
+        <div class="box">
+            <div class="label">Respuesta de la IA:</div>
+            {{ respuesta | safe }}
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        // Cargar historial al cargar la página
+        document.addEventListener('DOMContentLoaded', function() {
+            cargarHistorial();
+        });
+
+        function cargarHistorial() {
+            fetch('/historial')
+                .then(response => response.json())
+                .then(data => {
+                    const historialList = document.getElementById('historial-list');
+                    if (data.length === 0) {
+                        historialList.innerHTML = '<p style="color: #888; font-size: 0.9em;">No hay historial aún</p>';
+                        return;
+                    }
+
+                    historialList.innerHTML = '';
+                    data.forEach(item => {
+                        const div = document.createElement('div');
+                        div.className = 'historial-item';
+                        div.innerHTML = `
+                            <div class="prompt">${item.prompt}</div>
+                            <div class="fecha">${new Date(item.fecha).toLocaleString()}</div>
+                        `;
+                        div.onclick = () => cargarInteraccion(item.id);
+                        historialList.appendChild(div);
+                    });
+                })
+                .catch(error => {
+                    console.error('Error cargando historial:', error);
+                    document.getElementById('historial-list').innerHTML = '<p style="color: #ff6b6b; font-size: 0.9em;">Error cargando historial</p>';
+                });
+        }
+
+        function cargarInteraccion(id) {
+            fetch(`/interaccion/${id}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        alert(data.error);
+                        return;
+                    }
+                    
+                    document.getElementById('consulta').value = data.prompt;
+                    
+                    // Actualizar la respuesta
+                    let respuestaDiv = document.querySelector('.box');
+                    if (!respuestaDiv) {
+                        respuestaDiv = document.createElement('div');
+                        respuestaDiv.className = 'box';
+                        document.querySelector('.main-content').appendChild(respuestaDiv);
+                    }
+                    respuestaDiv.innerHTML = `
+                        <div class="label">Respuesta de la IA:</div>
+                        ${data.respuesta}
+                    `;
+                })
+                .catch(error => {
+                    console.error('Error cargando interacción:', error);
+                    alert('Error cargando la interacción');
+                });
+        }
+    </script>
+</body>
+</html>
